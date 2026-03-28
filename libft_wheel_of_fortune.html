@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>libft — wheel of fortune</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Dela+Gothic+One&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --yellow: #f7c948;
+    --yellow-dark: #e0b630;
+    --black: #1a1a1a;
+    --green: #2ecc40;
+    --green-dark: #1fa832;
+    --red: #e74c3c;
+  }
+
+  body {
+    background: var(--yellow);
+    font-family: 'Space Mono', monospace;
+    color: var(--black);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    text-align: center;
+    padding: 18px 20px 10px;
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: clamp(1.4rem, 3.5vw, 2.2rem);
+    letter-spacing: -1px;
+    user-select: none;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.08);
+  }
+
+  .layout {
+    display: flex;
+    gap: 0;
+    padding: 0 10px 30px;
+    max-width: 1200px;
+    margin: 0 auto;
+    align-items: flex-start;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 280px;
+    min-width: 280px;
+    padding: 10px 14px 20px 10px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--black) transparent;
+  }
+
+  .group { margin-bottom: 6px; }
+
+  .group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 8px 10px;
+    background: var(--black);
+    color: var(--yellow);
+    border: 3px solid var(--black);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 0.78rem;
+    user-select: none;
+    transition: background 0.15s;
+  }
+  .group-header:hover { background: #333; }
+
+  .group-header .arrow {
+    display: inline-block;
+    transition: transform 0.2s;
+    font-size: 0.7rem;
+  }
+  .group-header.open .arrow { transform: rotate(90deg); }
+
+  .group-header input[type="checkbox"] {
+    accent-color: var(--yellow);
+    width: 16px; height: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .group-items {
+    display: none;
+    padding: 2px 0 2px 8px;
+    border-left: 3px solid var(--black);
+    border-right: 3px solid var(--black);
+    border-bottom: 3px solid var(--black);
+    background: rgba(255,255,255,0.35);
+  }
+  .group-items.open { display: block; }
+
+  .fn-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background 0.1s;
+    user-select: none;
+  }
+  .fn-item:hover { background: rgba(0,0,0,0.06); }
+
+  .fn-item input[type="checkbox"] {
+    accent-color: var(--black);
+    width: 14px; height: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .fn-item label { cursor: pointer; }
+
+  /* ── MAIN ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 6px;
+  }
+
+  .wheel-container {
+    position: relative;
+    display: inline-block;
+  }
+
+  /* Red arrow at 12 o'clock */
+  .arrow-indicator {
+    position: absolute;
+    top: -28px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3));
+  }
+
+  canvas { display: block; }
+
+  .spin-btn {
+    margin-top: 18px;
+    padding: 14px 54px;
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 1.35rem;
+    background: var(--green);
+    color: #fff;
+    border: 4px solid var(--black);
+    cursor: pointer;
+    box-shadow: 4px 4px 0 var(--black);
+    transition: all 0.1s;
+    letter-spacing: 1px;
+    user-select: none;
+  }
+  .spin-btn:hover { background: var(--green-dark); }
+  .spin-btn:active {
+    box-shadow: 1px 1px 0 var(--black);
+    transform: translate(3px, 3px);
+  }
+  .spin-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .active-count {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    opacity: 0.7;
+  }
+
+  /* ── POPUP OVERLAY ── */
+  .popup-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+  }
+  .popup-overlay.show {
+    display: flex;
+  }
+
+  .popup {
+    background: #fff;
+    border: 5px solid var(--black);
+    box-shadow: 8px 8px 0 var(--black);
+    padding: 40px 50px 36px;
+    text-align: center;
+    position: relative;
+    min-width: 320px;
+    animation: popIn 0.5s cubic-bezier(.18,.89,.32,1.28) forwards;
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.3) rotate(-12deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .popup-close {
+    position: absolute;
+    top: 8px; right: 14px;
+    font-size: 1.5rem;
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--black);
+  }
+  .popup-close:hover { color: var(--red); }
+
+  .popup-stars { font-size: 2rem; margin-bottom: 6px; }
+
+  .popup-label {
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    opacity: 0.6;
+  }
+
+  .popup-fn {
+    font-family: 'Dela Gothic One', sans-serif;
+    font-size: 2.2rem;
+    animation: glowPulse 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes glowPulse {
+    0% { text-shadow: 0 0 8px rgba(247,201,72,0.6), 0 0 20px rgba(247,201,72,0.3); }
+    100% { text-shadow: 0 0 16px rgba(247,201,72,0.9), 0 0 40px rgba(247,201,72,0.5), 0 0 60px rgba(247,201,72,0.2); }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 780px) {
+    .layout { flex-direction: column; align-items: center; }
+    .sidebar { width: 100%; min-width: 0; max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>🎰 libft — wheel of fortune</header>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main">
+    <div class="wheel-container">
+      <svg class="arrow-indicator" width="36" height="32" viewBox="0 0 36 32">
+        <polygon points="18,30 4,4 32,4" fill="var(--red)" stroke="var(--black)" stroke-width="2.5"/>
+      </svg>
+      <canvas id="wheel" width="540" height="540"></canvas>
+    </div>
+    <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+    <div class="active-count" id="activeCount"></div>
+  </div>
+</div>
+
+<!-- Result popup -->
+<div class="popup-overlay" id="popupOverlay" onclick="closePopup(event)">
+  <div class="popup" onclick="event.stopPropagation()">
+    <button class="popup-close" onclick="closePopup()">&times;</button>
+    <div class="popup-stars">⭐🌟⭐</div>
+    <div class="popup-label">you got</div>
+    <div class="popup-fn" id="popupFn"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──
+const GROUPS = [
+  {
+    name: 'Part 1 — libc functions',
+    fns: ['ft_isalpha','ft_isdigit','ft_isalnum','ft_isascii','ft_isprint','ft_strlen','ft_memset','ft_bzero','ft_memcpy','ft_memmove','ft_strlcpy','ft_strlcat','ft_toupper','ft_tolower','ft_strchr','ft_strrchr','ft_strncmp','ft_memchr','ft_memcmp','ft_strnstr','ft_atoi','ft_calloc','ft_strdup']
+  },
+  {
+    name: 'Part 2 — additional functions',
+    fns: ['ft_substr','ft_strjoin','ft_strtrim','ft_split','ft_itoa','ft_strmapi','ft_striteri','ft_putchar_fd','ft_putstr_fd','ft_putendl_fd','ft_putnbr_fd']
+  },
+  {
+    name: 'Part 3 — linked list',
+    fns: ['ft_lstnew','ft_lstadd_front','ft_lstsize','ft_lstlast','ft_lstadd_back','ft_lstdelone','ft_lstclear','ft_lstiter','ft_lstmap']
+  }
+];
+
+// Vivid slice palette — enough variety for 43 slices
+const PALETTE = [
+  '#e74c3c','#3498db','#2ecc40','#e67e22','#9b59b6',
+  '#1abc9c','#e84393','#00b894','#fdcb6e','#6c5ce7',
+  '#00cec9','#d63031','#0984e3','#ffeaa7','#fd79a8',
+  '#55efc4','#a29bfe','#fab1a0','#74b9ff','#ff7675',
+  '#636e72','#dfe6e9','#b2bec3','#2d3436','#f39c12',
+  '#c0392b','#16a085','#8e44ad','#27ae60','#2980b9',
+  '#d35400','#1e3799','#6ab04c','#eb4d4b','#30336b',
+  '#22a6b3','#f0932b','#4834d4','#130f40','#535c68',
+  '#c44569','#3dc1d3','#f78fb3'
+];
+
+// ── STATE ──
+const state = {};
+GROUPS.forEach(g => g.fns.forEach(fn => state[fn] = true));
+
+let spinning = false;
+let currentAngle = 0; // accumulated wheel rotation in radians
+
+// ── SIDEBAR BUILD ──
+function buildSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.innerHTML = '';
+  GROUPS.forEach((g, gi) => {
+    const div = document.createElement('div');
+    div.className = 'group';
+
+    // header
+    const hdr = document.createElement('div');
+    hdr.className = 'group-header';
+    const arrow = document.createElement('span');
+    arrow.className = 'arrow';
+    arrow.textContent = '▶';
+    const gcb = document.createElement('input');
+    gcb.type = 'checkbox';
+    gcb.checked = true;
+    gcb.dataset.group = gi;
+    const label = document.createElement('span');
+    label.textContent = g.name;
+
+    gcb.addEventListener('click', e => { e.stopPropagation(); toggleGroup(gi, gcb.checked); });
+    hdr.addEventListener('click', e => {
+      if (e.target === gcb) return;
+      hdr.classList.toggle('open');
+      items.classList.toggle('open');
+    });
+
+    hdr.appendChild(arrow);
+    hdr.appendChild(gcb);
+    hdr.appendChild(label);
+    div.appendChild(hdr);
+
+    // items
+    const items = document.createElement('div');
+    items.className = 'group-items';
+    items.id = 'group-items-' + gi;
+
+    g.fns.forEach(fn => {
+      const row = document.createElement('div');
+      row.className = 'fn-item';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = true;
+      cb.id = 'cb-' + fn;
+      cb.addEventListener('change', () => { state[fn] = cb.checked; updateGroupCb(gi); drawWheel(); });
+      const lbl = document.createElement('label');
+      lbl.htmlFor = 'cb-' + fn;
+      lbl.textContent = fn;
+      row.appendChild(cb);
+      row.appendChild(lbl);
+      row.addEventListener('click', e => { if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); }});
+      items.appendChild(row);
+    });
+
+    div.appendChild(items);
+    sb.appendChild(div);
+  });
+}
+
+function toggleGroup(gi, on) {
+  GROUPS[gi].fns.forEach(fn => {
+    state[fn] = on;
+    document.getElementById('cb-' + fn).checked = on;
+  });
+  drawWheel();
+}
+
+function updateGroupCb(gi) {
+  const cbs = GROUPS[gi].fns.map(fn => state[fn]);
+  const all = cbs.every(Boolean);
+  const none = cbs.every(v => !v);
+  const gcb = document.querySelector(`input[data-group="${gi}"]`);
+  gcb.checked = all;
+  gcb.indeterminate = !all && !none;
+}
+
+// ── WHEEL DRAWING ──
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const CX = W / 2, CY = H / 2, R = 250;
+
+function getActive() { return Object.keys(state).filter(fn => state[fn]); }
+
+function drawWheel() {
+  const fns = getActive();
+  document.getElementById('activeCount').textContent = fns.length + ' / 43 functions active';
+  document.getElementById('spinBtn').disabled = fns.length === 0;
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (fns.length === 0) {
+    ctx.fillStyle = '#ddd';
+    ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#888';
+    ctx.font = '700 18px "Space Mono"';
+    ctx.textAlign = 'center';
+    ctx.fillText('No functions selected', CX, CY);
+    return;
+  }
+
+  const n = fns.length;
+  const sliceAngle = (Math.PI * 2) / n;
+
+  // Draw slices
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.rotate(currentAngle);
+
+  for (let i = 0; i < n; i++) {
+    const startA = i * sliceAngle - Math.PI / 2;
+    const endA = startA + sliceAngle;
+
+    // slice fill
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, R, startA, endA);
+    ctx.closePath();
+    ctx.fillStyle = PALETTE[i % PALETTE.length];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // text along spoke — readable, never upside down
+    ctx.save();
+    const midA = startA + sliceAngle / 2;
+    ctx.rotate(midA);
+
+    const col = PALETTE[i % PALETTE.length];
+    ctx.fillStyle = isLight(col) ? '#1a1a1a' : '#ffffff';
+
+    const fontSize = n > 30 ? 11 : n > 20 ? 12.5 : 14;
+    ctx.font = `700 ${fontSize}px "Space Mono"`;
+    ctx.textBaseline = 'middle';
+
+    const pad = 18;
+    // Normalize angle to [0, 2PI) to determine if spoke points left-ish
+    let normA = ((midA % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (normA > Math.PI / 2 && normA < Math.PI * 3 / 2) {
+      // Left half: flip 180 so text isn't upside-down, draw from rim toward center
+      ctx.rotate(Math.PI);
+      ctx.textAlign = 'left';
+      ctx.fillText(fns[i], -R + pad, 0);
+    } else {
+      // Right half: text naturally readable, anchor near rim
+      ctx.textAlign = 'right';
+      ctx.fillText(fns[i], R - pad, 0);
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  // outer ring
+  ctx.beginPath();
+  ctx.arc(CX, CY, R, 0, Math.PI * 2);
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // center hub
+  ctx.beginPath();
+  ctx.arc(CX, CY, 18, 0, Math.PI * 2);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(CX, CY, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#f7c948';
+  ctx.fill();
+
+  // Static overlay slice at 12 o'clock (drawn on top, not rotating)
+  drawOverlaySlice(n);
+}
+
+function drawOverlaySlice(n) {
+  const sliceAngle = (Math.PI * 2) / n;
+  const startA = -Math.PI / 2 - sliceAngle / 2;
+  const endA = -Math.PI / 2 + sliceAngle / 2;
+
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, R + 2, startA, endA);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function isLight(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 160;
+}
+
+// ── SPIN LOGIC ──
+function spin() {
+  const fns = getActive();
+  if (fns.length === 0 || spinning) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+
+  const n = fns.length;
+  const sliceAngle = (Math.PI * 2) / n;
+
+  // Pick random target
+  const targetIndex = Math.floor(Math.random() * n);
+
+  // Calculate rotation so target slice center lands at 12 o'clock (-PI/2)
+  // Slice i center in local coords: i*sliceAngle + sliceAngle/2 - PI/2
+  // After adding totalSpin to currentAngle, that should map to -PI/2
+  let targetAngle = -(targetIndex * sliceAngle + sliceAngle / 2) - currentAngle;
+  // normalize to [0, 2PI)
+  targetAngle = ((targetAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  // add 8-12 full extra spins
+  const extraSpins = 8 + Math.floor(Math.random() * 5);
+  const totalSpin = targetAngle + extraSpins * Math.PI * 2;
+
+  const duration = 5500;
+  const startTime = performance.now();
+  const startAngle = currentAngle;
+
+  function animate(now) {
+    let t = (now - startTime) / duration;
+    if (t > 1) t = 1;
+
+    // power-5 ease-out: 1 - (1-t)^5
+    const ease = 1 - Math.pow(1 - t, 5);
+    currentAngle = startAngle + totalSpin * ease;
+
+    drawWheel();
+
+    if (t < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+      showPopup(fns[targetIndex]);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+// ── POPUP ──
+function showPopup(fn) {
+  document.getElementById('popupFn').textContent = fn;
+  document.getElementById('popupOverlay').classList.add('show');
+}
+
+function closePopup(e) {
+  if (e && e.target && e.target !== document.getElementById('popupOverlay') && !e.target.closest('.popup-close')) return;
+  document.getElementById('popupOverlay').classList.remove('show');
+}
+
+// ── INIT ──
+buildSidebar();
+drawWheel();
+</script>
+</body>
+</html>
